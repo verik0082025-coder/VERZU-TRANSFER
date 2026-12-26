@@ -18,7 +18,7 @@ Direct Android-to-Android file transfer over a temporary local Wi-Fi hotspot. No
 ## Important limits
 This MVP transfers files that the user explicitly selects through Android's Storage Access Framework. It does not copy private application data, installed apps, SMS, call history, contacts stored in accounts, or WhatsApp chat databases. Those require separate Android/OEM migration or app-specific export/restore flows. Android also restricts access to some system folders such as Android/data.
 
-The first version does not yet support resuming a partially transferred file. If the connection drops, files already verified remain in the destination; start the transfer again and choose a different/empty destination folder to avoid duplicate copies.
+The first version does not yet support resuming a partially transferred file. If the connection drops, files already verified remain in the destination; the unfinished file is marked with a `.verzu-part` suffix. Start the transfer again to retransmit it. Existing completed files are given a numbered name rather than overwritten.
 
 ## Build
 GitHub Actions builds a debug APK on every push. Open the repository's **Actions** tab, select the latest successful workflow run, and download the **VERZU-Transfer-debug** artifact.
