@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -432,6 +433,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private long getFileLength(DocumentFile file) {
+        try (AssetFileDescriptor descriptor =
+                     getContentResolver().openAssetFileDescriptor(file.getUri(), "r")) {
+            if (descriptor != null && descriptor.getLength() >= 0) {
+                return descriptor.getLength();
+            }
+        } catch (Exception ignored) { }
+        long fallback = file.length();
+        return Math.max(0, fallback);
+    }
+
     private void collectFiles(DocumentFile folder, String prefix, List<FileEntry> result) {
         DocumentFile[] children = folder.listFiles();
         for (DocumentFile child : children) {
@@ -439,8 +451,7 @@ public class MainActivity extends Activity {
             if (child.isDirectory()) {
                 collectFiles(child, prefix + name + "/", result);
             } else if (child.isFile()) {
-                long length = child.length();
-                if (length < 0) length = 0;
+                long length = getFileLength(child);
                 result.add(new FileEntry(child, prefix + name, length));
             }
         }
@@ -556,6 +567,14 @@ public class MainActivity extends Activity {
                     target.delete();
                     throw new SecurityException("SHA-256 не совпал: " + relativePath);
                 }
+                String partName = target.getName();
+                String finalName = partName != null && partName.endsWith(".verzu-part")
+                        ? partName.substring(0, partName.length() - ".verzu-part".length())
+                        : partName;
+                if (finalName == null || !target.renameTo(finalName)) {
+                    target.delete();
+                    throw new IllegalStateException("Не удалось завершить запись файла: " + relativePath);
+                }
                 verified++;
                 final int done = verified;
                 final long bytes = received;
@@ -595,7 +614,10 @@ public class MainActivity extends Activity {
         String name = uniqueName(parent, safeName(parts[parts.length - 1]));
         String mime = URLConnection.guessContentTypeFromName(name);
         if (mime == null) mime = "application/octet-stream";
-        return parent.createFile(mime, name);
+        String partName = name + ".verzu-part";
+        DocumentFile stalePart = parent.findFile(partName);
+        if (stalePart != null) stalePart.delete();
+        return parent.createFile(mime, partName);
     }
 
     private String uniqueName(DocumentFile parent, String requested) {
